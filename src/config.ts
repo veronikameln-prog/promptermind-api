@@ -12,7 +12,21 @@ const EnvSchema = z.object({
     .default('http://localhost:5180')
     .transform((value) => value.split(',').map((origin) => origin.trim()).filter(Boolean)),
   /** Скільки проксі стоїть перед сервером (Render/Railway — 1), щоб ліміт запитів бачив справжню IP-адресу */
-  TRUST_PROXY: z.coerce.number().int().min(0).default(0)
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  /** Сповіщення в Telegram: токен бота від @BotFather і id чату. Обидва або жодного. */
+  TELEGRAM_BOT_TOKEN: z
+    .string()
+    .regex(/^\d+:[\w-]{30,}$/, 'Токен бота має вигляд 123456789:AA…')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  TELEGRAM_CHAT_ID: z
+    .string()
+    .regex(/^-?\d+$/, 'Id чату — число (для груп від’ємне)')
+    .optional()
+    .or(z.literal('').transform(() => undefined))
+}).refine((env) => Boolean(env.TELEGRAM_BOT_TOKEN) === Boolean(env.TELEGRAM_CHAT_ID), {
+  message: 'TELEGRAM_BOT_TOKEN і TELEGRAM_CHAT_ID задаються разом',
+  path: ['TELEGRAM_CHAT_ID']
 });
 
 export type Config = z.infer<typeof EnvSchema>;

@@ -4,19 +4,26 @@
 import { PrismaClient } from '@prisma/client';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
+import { silentNotifier, telegramNotifier } from './notify/notifier.js';
 
 const config = loadConfig();
 const prisma = new PrismaClient();
+const notifier =
+  config.TELEGRAM_BOT_TOKEN && config.TELEGRAM_CHAT_ID
+    ? telegramNotifier({ token: config.TELEGRAM_BOT_TOKEN, chatId: config.TELEGRAM_CHAT_ID })
+    : silentNotifier;
 
 const app = createApp({
   prisma,
   corsOrigins: config.CORS_ORIGINS,
   trustProxy: config.TRUST_PROXY,
-  logging: config.NODE_ENV !== 'test'
+  logging: config.NODE_ENV !== 'test',
+  notifier
 });
 
 const server = app.listen(config.PORT, () => {
   console.log(`PrompterMind API: http://localhost:${config.PORT}/api/health`);
+  console.log(notifier === silentNotifier ? 'Telegram: не налаштовано (сповіщення вимкнені)' : 'Telegram: сповіщення увімкнені');
 });
 
 async function shutdown(signal: string) {

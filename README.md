@@ -1,8 +1,8 @@
 # PrompterMind API
 
-REST API для лендингу [PrompterMind](https://veronikameln-prog.github.io/promptermind-new/) ([код фронтенду](https://github.com/veronikameln-prog/promptermind-new)): заявки з форм сайту, розрахунок вартості навчання з промокодами й реєстрація на інтенсив з обмеженою кількістю місць.
+REST API для лендингу [PrompterMind](https://veronikameln-prog.github.io/promptermind-new/) ([код фронтенду](https://github.com/veronikameln-prog/promptermind-new)): заявки з форм сайту, розрахунок вартості навчання з промокодами, реєстрація на інтенсив з обмеженою кількістю місць і миттєві сповіщення про нові заявки в Telegram.
 
-> *EN: REST API for the PrompterMind landing page. Node.js + TypeScript + Express 5, PostgreSQL via Prisma, Zod validation with Ukrainian error messages, server-side pricing and promo codes, race-safe event registration, integration tests against a real database.*
+> *EN: REST API for the PrompterMind landing page. Node.js + TypeScript + Express 5, PostgreSQL via Prisma, Zod validation with Ukrainian error messages, server-side pricing and promo codes, race-safe event registration, Telegram notifications, integration tests against a real database.*
 
 **Стек:** Node.js · TypeScript · Express 5 · PostgreSQL · Prisma · Zod · node:test + Supertest · Docker Compose · Helmet · express-rate-limit · Pino
 
@@ -63,7 +63,8 @@ Content-Type: application/json
 - **Один контакт — одна реєстрація.** Унікальний індекс `(eventId, contact)`; телефон і нікнейм нормалізуються (`067 111 22 33` = `+380671112233`).
 - **Ті самі правила, що й на сайті.** Логіка цін і валідації перенесена з фронтенду в `src/domain/` як чисті функції — повідомлення про помилки збігаються з тими, що бачить користувач у формі.
 - **Захист від спаму:** обмеження частоти записів з однієї IP, поле-пастка для ботів (`website`), CORS лише для адреси сайту, Helmet, ліміт розміру тіла запиту.
-- **Застосунок збирається з залежностей** (`createApp({ prisma, now, … })`), тож у тестах можна підставити тестову базу й «перемотати годинник», щоб перевірити закриття реєстрації після початку події.
+- **Сповіщення в Telegram не гальмують і не ламають заявку.** Повідомлення надсилається у фоні вже після збереження в базу; якщо Telegram недоступний, заявка все одно приймається, а збій пишеться в лог. Усе, що ввів користувач, екранується перед вставкою в HTML-розмітку повідомлення.
+- **Застосунок збирається з залежностей** (`createApp({ prisma, now, notifier, … })`), тож у тестах можна підставити тестову базу, «перемотати годинник» і перехопити сповіщення замість справжнього Telegram, щоб перевірити закриття реєстрації після початку події.
 
 ## Структура
 ```
@@ -71,12 +72,14 @@ src/
   domain/      чиста логіка: каталог, ціни й промокоди, правила полів
   schemas/     Zod-схеми запитів (нормалізація + українські повідомлення)
   services/    робота з базою: розрахунок, заявки, події й реєстрації
+  notify/      сповіщення: клієнт Telegram Bot API і тексти повідомлень
   middleware/  єдиний формат помилок
   routes.ts    маршрути /api/*
   app.ts       збирання Express-застосунку
   server.ts    запуск і коректна зупинка
 prisma/        схема бази, міграції, початкові дані
-tests/         юніт-тести цін і інтеграційні тести API
+tests/         юніт-тести й інтеграційні тести API
+scripts/       допоміжні команди для налаштування Telegram
 ```
 
 ## Запуск локально
@@ -90,14 +93,23 @@ npm run db:seed      # промокоди й інтенсив 21.03.2027
 npm run dev          # http://localhost:3000/api/health
 ```
 
+### Сповіщення в Telegram (необов'язково)
+Без них сервер працює, просто нікому не пише.
+1. У Telegram відкрий [@BotFather](https://t.me/BotFather) → `/newbot` → отримаєш токен. Встав його в `.env` як `TELEGRAM_BOT_TOKEN`.
+2. Напиши своєму новому боту будь-яке повідомлення.
+3. `npm run telegram:chat-id` — покаже id твого чату. Встав його як `TELEGRAM_CHAT_ID`.
+4. `npm run telegram:test` — бот надішле пробне повідомлення.
+
+Про кожну нову заявку чи реєстрацію бот пише ім'я, контакт, тему або план із сумою, а для інтенсиву — скільки місць уже зайнято.
+
 ## Тести
 ```bash
-npm test             # 27 тестів: ціни, валідація, заявки, реєстрація, ліміти, CORS
+npm test             # 38 тестів: ціни, валідація, заявки, реєстрація, ліміти, CORS, сповіщення
 ```
 Інтеграційні тести працюють зі справжньою PostgreSQL (окрема база `promptermind_test`), а не з моками.
 
 ## Що далі
-- [ ] Сповіщення про нові заявки в Telegram
+- [x] Сповіщення про нові заявки в Telegram
 - [ ] Адмінка: список заявок і зміна статусу (з авторизацією)
 - [ ] Підключення форм сайту до API
 - [ ] Деплой (Render/Railway + Neon) і CI з тестами

@@ -32,8 +32,8 @@ export async function getEvent(prisma: PrismaClient, slug: string, now: Date) {
 export async function register(prisma: PrismaClient, slug: string, input: RegistrationInput, now: Date) {
   try {
     return await prisma.$transaction(async (tx) => {
-      const [event] = await tx.$queryRaw<{ id: number; capacity: number; startsAt: Date }[]>`
-        SELECT id, capacity, "startsAt" FROM "Event" WHERE slug = ${slug} FOR UPDATE`;
+      const [event] = await tx.$queryRaw<{ id: number; title: string; capacity: number; startsAt: Date }[]>`
+        SELECT id, title, capacity, "startsAt" FROM "Event" WHERE slug = ${slug} FOR UPDATE`;
       if (!event) throw notFound('Такої події немає.');
       if (now >= event.startsAt) throw conflict('REGISTRATION_CLOSED', 'Реєстрацію закрито — подія вже почалася або відбулася.');
 
@@ -43,7 +43,7 @@ export async function register(prisma: PrismaClient, slug: string, input: Regist
       const registration = await tx.registration.create({
         data: { eventId: event.id, name: input.name, age: input.age, who: WHO[input.who], contact: input.contact }
       });
-      return { id: registration.id, seatsLeft: event.capacity - taken - 1 };
+      return { registration, event: { title: event.title, capacity: event.capacity }, seatsLeft: event.capacity - taken - 1 };
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {

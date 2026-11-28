@@ -9,6 +9,7 @@ import { pinoHttp } from 'pino-http';
 import type { PrismaClient } from '@prisma/client';
 import { apiRouter } from './routes.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
+import { silentNotifier, type Notifier } from './notify/notifier.js';
 
 export interface AppOptions {
   prisma: PrismaClient;
@@ -18,9 +19,10 @@ export interface AppOptions {
   /** Скільки заявок/реєстрацій дозволено з однієї IP за 15 хвилин */
   writeLimit?: number;
   logging?: boolean;
+  notifier?: Notifier;
 }
 
-export function createApp({ prisma, corsOrigins, trustProxy = 0, now = () => new Date(), writeLimit = 10, logging = true }: AppOptions) {
+export function createApp({ prisma, corsOrigins, trustProxy = 0, now = () => new Date(), writeLimit = 10, logging = true, notifier = silentNotifier }: AppOptions) {
   const app = express();
 
   app.set('trust proxy', trustProxy);
@@ -39,7 +41,7 @@ export function createApp({ prisma, corsOrigins, trustProxy = 0, now = () => new
     message: { error: { code: 'TOO_MANY_REQUESTS', message: 'Забагато спроб. Спробуй за кілька хвилин.' } }
   });
 
-  app.use('/api', apiRouter({ prisma, now, writeLimiter }));
+  app.use('/api', apiRouter({ prisma, now, writeLimiter, notifier }));
   app.use(notFoundHandler);
   app.use(errorHandler);
 

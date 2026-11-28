@@ -20,7 +20,7 @@ export async function createLead(prisma: PrismaClient, input: LeadInput, now: Da
         message: input.message
       }
     });
-    return { id: lead.id, quote: null };
+    return { lead, quote: null };
   }
 
   const plan = input.plan ? await quote(prisma, input.plan, now) : null;
@@ -35,5 +35,5 @@ export async function createLead(prisma: PrismaClient, input: LeadInput, now: Da
       quote: plan ? (plan as unknown as Prisma.InputJsonValue) : Prisma.DbNull
     }
   });
-  return { id: lead.id, quote: plan };
+  return { lead, quote: plan };
 }

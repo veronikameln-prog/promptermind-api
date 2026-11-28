@@ -10,15 +10,19 @@ import { RegistrationInput } from './schemas/registration.js';
 import { quote } from './services/quote.js';
 import { createLead } from './services/leads.js';
 import { getEvent, register } from './services/events.js';
+import { notifyInBackground, type Notifier } from './notify/notifier.js';
+import { leadMessage, registrationMessage } from './notify/messages.js';
 
 export interface RouteDeps {
   prisma: PrismaClient;
   now: () => Date;
   /** Обмеження частоти для запитів, що щось записують (заявки, реєстрації) */
   writeLimiter: RequestHandler;
+  /** Куди надсилати сповіщення про нові заявки й реєстрації */
+  notifier: Notifier;
 }
 
-export function apiRouter({ prisma, now, writeLimiter }: RouteDeps): Router {
+export function apiRouter({ prisma, now, writeLimiter, notifier }: RouteDeps): Router {
   const router = Router();
 
   router.get('/health', async (_req, res) => {
@@ -38,7 +42,8 @@ export function apiRouter({ prisma, now, writeLimiter }: RouteDeps): Router {
       res.status(201).json({ status: 'received', quote: null });
       return;
     }
-    const { quote: plan } = await createLead(prisma, input, now());
+    const { lead, quote: plan } = await createLead(prisma, input, now());
+    notifyInBackground(notifier, leadMessage(lead, plan), req.log ?? console);
     res.status(201).json({ status: 'received', quote: plan });
   });
 
@@ -52,7 +57,8 @@ export function apiRouter({ prisma, now, writeLimiter }: RouteDeps): Router {
       res.status(201).json({ status: 'registered' });
       return;
     }
-    const { seatsLeft } = await register(prisma, String(req.params.slug), input, now());
+    const { registration, event, seatsLeft } = await register(prisma, String(req.params.slug), input, now());
+    notifyInBackground(notifier, registrationMessage(registration, event, seatsLeft), req.log ?? console);
     res.status(201).json({ status: 'registered', seatsLeft });
   });
 
