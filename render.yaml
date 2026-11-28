@@ -7,7 +7,8 @@ services:
     plan: free
     region: frankfurt
     branch: main
-    buildCommand: npm ci && npx prisma generate && npm run build
+    # --include=dev: при NODE_ENV=production npm ci інакше пропускає typescript і @types/* — без них не зібрати
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
     # При кожному старті: застосувати нові міграції, додати відсутні початкові дані, запустити сервер
     startCommand: npm run start:prod
     healthCheckPath: /api/health
