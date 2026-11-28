@@ -1,0 +1,107 @@
+# PrompterMind API
+
+REST API для лендингу [PrompterMind](https://veronikameln-prog.github.io/promptermind-new/) ([код фронтенду](https://github.com/veronikameln-prog/promptermind-new)): заявки з форм сайту, розрахунок вартості навчання з промокодами й реєстрація на інтенсив з обмеженою кількістю місць.
+
+> *EN: REST API for the PrompterMind landing page. Node.js + TypeScript + Express 5, PostgreSQL via Prisma, Zod validation with Ukrainian error messages, server-side pricing and promo codes, race-safe event registration, integration tests against a real database.*
+
+**Стек:** Node.js · TypeScript · Express 5 · PostgreSQL · Prisma · Zod · node:test + Supertest · Docker Compose · Helmet · express-rate-limit · Pino
+
+## Що вміє
+
+| Метод | Шлях | Що робить |
+|---|---|---|
+| `GET` | `/api/health` | Сервер і база працюють |
+| `POST` | `/api/quote` | Розрахунок плану: модулі, темп, учні, опції, промокод |
+| `POST` | `/api/leads` | Заявка: питання з форми «Контакти» (`type: "question"`) або запис на пробний урок (`type: "trial"`) |
+| `GET` | `/api/events/:slug` | Подія, вільні місця, чи відкрита реєстрація |
+| `POST` | `/api/events/:slug/registrations` | Реєстрація на подію |
+
+<details>
+<summary>Приклад: розрахунок із промокодом</summary>
+
+```http
+POST /api/quote
+Content-Type: application/json
+
+{ "modules": ["start", "bots"], "lessonsPerWeek": 3, "students": 2, "extras": ["mentor"], "promoCode": "DUO20" }
+```
+
+```json
+{
+  "weeks": 10,
+  "subtotal": 8560,
+  "familyDiscount": 856,
+  "promo": { "code": "DUO20", "applied": true, "amount": 1541, "reason": "", "description": "−20 % при виборі від 2 модулів" },
+  "total": 6163,
+  "currency": "UAH"
+}
+```
+</details>
+
+<details>
+<summary>Приклад: помилки валідації</summary>
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Перевір поля форми.",
+    "fields": {
+      "name": "Ім'я має містити щонайменше 2 літери.",
+      "contact": "Нікнейм: @ і 5–32 латинські літери, цифри або _."
+    }
+  }
+}
+```
+Усі помилки мають однаковий формат: `code` для коду програми, `message` і `fields` — для показу користувачу.
+</details>
+
+## Рішення, які варто знати
+
+- **Ціні з браузера не довіряємо.** Промокоди зберігаються в базі й перевіряються лише на сервері. Якщо до заявки додано план, сума перераховується заново, а поля на кшталт `total` від клієнта ігноруються.
+- **Ліміт місць без «гонок».** Реєстрація блокує рядок події (`SELECT … FOR UPDATE`) у транзакції, тож дві одночасні реєстрації на останнє місце не пройдуть обидві. Це перевіряє окремий тест.
+- **Один контакт — одна реєстрація.** Унікальний індекс `(eventId, contact)`; телефон і нікнейм нормалізуються (`067 111 22 33` = `+380671112233`).
+- **Ті самі правила, що й на сайті.** Логіка цін і валідації перенесена з фронтенду в `src/domain/` як чисті функції — повідомлення про помилки збігаються з тими, що бачить користувач у формі.
+- **Захист від спаму:** обмеження частоти записів з однієї IP, поле-пастка для ботів (`website`), CORS лише для адреси сайту, Helmet, ліміт розміру тіла запиту.
+- **Застосунок збирається з залежностей** (`createApp({ prisma, now, … })`), тож у тестах можна підставити тестову базу й «перемотати годинник», щоб перевірити закриття реєстрації після початку події.
+
+## Структура
+```
+src/
+  domain/      чиста логіка: каталог, ціни й промокоди, правила полів
+  schemas/     Zod-схеми запитів (нормалізація + українські повідомлення)
+  services/    робота з базою: розрахунок, заявки, події й реєстрації
+  middleware/  єдиний формат помилок
+  routes.ts    маршрути /api/*
+  app.ts       збирання Express-застосунку
+  server.ts    запуск і коректна зупинка
+prisma/        схема бази, міграції, початкові дані
+tests/         юніт-тести цін і інтеграційні тести API
+```
+
+## Запуск локально
+Потрібні Node.js 20+ і Docker.
+```bash
+npm install
+cp .env.example .env
+npm run db:up        # PostgreSQL у Docker (порт 5433) + тестова база
+npx prisma migrate deploy
+npm run db:seed      # промокоди й інтенсив 21.03.2027
+npm run dev          # http://localhost:3000/api/health
+```
+
+## Тести
+```bash
+npm test             # 27 тестів: ціни, валідація, заявки, реєстрація, ліміти, CORS
+```
+Інтеграційні тести працюють зі справжньою PostgreSQL (окрема база `promptermind_test`), а не з моками.
+
+## Що далі
+- [ ] Сповіщення про нові заявки в Telegram
+- [ ] Адмінка: список заявок і зміна статусу (з авторизацією)
+- [ ] Підключення форм сайту до API
+- [ ] Деплой (Render/Railway + Neon) і CI з тестами
+- [ ] Документація OpenAPI (Swagger UI)
+
+## Автор
+**Вероніка Мельничук** · [GitHub](https://github.com/veronikameln-prog)

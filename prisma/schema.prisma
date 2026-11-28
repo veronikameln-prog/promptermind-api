@@ -1,0 +1,103 @@
+// Схема бази PrompterMind API.
+// Каталог модулів і опцій (ціни) живе в коді — src/domain/catalog.ts; у базі — те, що змінюється:
+// промокоди, події, заявки й реєстрації.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Заявка з сайту: питання з форми «Контакти» або запис на пробний урок
+model Lead {
+  id        Int        @id @default(autoincrement())
+  type      LeadType
+  status    LeadStatus @default(NEW)
+  name      String     @db.VarChar(50)
+  /// Форма «Контакти»: email, телефон, тема й повідомлення
+  email     String?    @db.VarChar(254)
+  phone     String?    @db.VarChar(13)
+  topic     LeadTopic?
+  message   String?    @db.VarChar(1000)
+  /// Пробний урок: хто заповнює, вік, Telegram або телефон, модуль
+  who       Who?
+  age       Int?       @db.SmallInt
+  contact   String?    @db.VarChar(33)
+  module    String?    @db.VarChar(20)
+  /// План із калькулятора, перерахований на сервері (ціни з браузера не приймаємо на віру)
+  quote     Json?
+  createdAt DateTime   @default(now())
+
+  @@index([status, createdAt])
+}
+
+enum LeadType {
+  QUESTION
+  TRIAL
+}
+
+enum LeadStatus {
+  NEW
+  IN_PROGRESS
+  DONE
+}
+
+enum LeadTopic {
+  TRIAL
+  MODULE
+  PRICE
+  OTHER
+}
+
+enum Who {
+  STUDENT
+  PARENT
+}
+
+/// Промокод. У браузері кодів більше немає — їх перевіряє лише сервер.
+model PromoCode {
+  code        String    @id @db.VarChar(20)
+  type        PromoType
+  /// Відсоток (для PERCENT) або сума в гривнях (для FIXED)
+  value       Int
+  minModules  Int?      @db.SmallInt
+  minSubtotal Int?
+  description String    @db.VarChar(120)
+  active      Boolean   @default(true)
+  validUntil  DateTime?
+}
+
+enum PromoType {
+  PERCENT
+  FIXED
+}
+
+/// Офлайн-подія (інтенсив) з обмеженою кількістю місць
+model Event {
+  id            Int            @id @default(autoincrement())
+  slug          String         @unique @db.VarChar(60)
+  title         String         @db.VarChar(120)
+  city          String         @db.VarChar(60)
+  address       String         @db.VarChar(160)
+  startsAt      DateTime
+  endsAt        DateTime
+  capacity      Int
+  registrations Registration[]
+}
+
+model Registration {
+  id        Int      @id @default(autoincrement())
+  eventId   Int
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(50)
+  age       Int      @db.SmallInt
+  who       Who
+  /// Telegram-нікнейм або телефон +380… — за ним не даємо зареєструватися двічі
+  contact   String   @db.VarChar(33)
+  createdAt DateTime @default(now())
+
+  @@unique([eventId, contact])
+}
