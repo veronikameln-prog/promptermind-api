@@ -1,0 +1,31 @@
+# Render Blueprint: Render → New → Blueprint → цей репозиторій.
+# Секрети (база, Telegram) не зберігаються тут — Render попросить ввести їх під час створення (sync: false).
+services:
+  - type: web
+    name: promptermind-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm ci && npx prisma generate && npm run build
+    # При кожному старті: застосувати нові міграції, додати відсутні початкові дані, запустити сервер
+    startCommand: npm run start:prod
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      # Render стоїть перед застосунком як один проксі — потрібно, щоб ліміт запитів бачив справжні IP
+      - key: TRUST_PROXY
+        value: "1"
+      - key: CORS_ORIGINS
+        value: https://veronikameln-prog.github.io,http://localhost:5180
+      # Рядок підключення Neon (з ?sslmode=require)
+      - key: DATABASE_URL
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false

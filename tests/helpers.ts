@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { createApp, type AppOptions } from '../src/app.js';
-import { seed } from '../prisma/seed.js';
+import { seed } from '../src/db/seed.js';
 
 export const prisma = new PrismaClient();
 
