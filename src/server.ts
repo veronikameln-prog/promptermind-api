@@ -18,12 +18,14 @@ const app = createApp({
   corsOrigins: config.CORS_ORIGINS,
   trustProxy: config.TRUST_PROXY,
   logging: config.NODE_ENV !== 'test',
-  notifier
+  notifier,
+  admin: config.ADMIN_PASSWORD && config.ADMIN_TOKEN_SECRET ? { password: config.ADMIN_PASSWORD, secret: config.ADMIN_TOKEN_SECRET } : undefined
 });
 
 const server = app.listen(config.PORT, () => {
   console.log(`PrompterMind API: http://localhost:${config.PORT}/api/health`);
   console.log(notifier === silentNotifier ? 'Telegram: не налаштовано (сповіщення вимкнені)' : 'Telegram: сповіщення увімкнені');
+  console.log(config.ADMIN_PASSWORD ? 'Адмінка: увімкнена' : 'Адмінка: не налаштована (/api/admin вимкнено)');
 });
 
 async function shutdown(signal: string) {

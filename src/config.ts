@@ -23,10 +23,25 @@ const EnvSchema = z.object({
     .string()
     .regex(/^-?\d+$/, 'Id чату — число (для груп від’ємне)')
     .optional()
+    .or(z.literal('').transform(() => undefined)),
+  /** Адмінка: пароль входу й секрет для підпису токенів. Увімкнена, лише коли задано обидва. */
+  ADMIN_PASSWORD: z
+    .string()
+    .min(12, 'Пароль адмінки — щонайменше 12 символів')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  ADMIN_TOKEN_SECRET: z
+    .string()
+    .min(32, 'Секрет токенів — щонайменше 32 символи')
+    .optional()
     .or(z.literal('').transform(() => undefined))
 }).refine((env) => Boolean(env.TELEGRAM_BOT_TOKEN) === Boolean(env.TELEGRAM_CHAT_ID), {
   message: 'TELEGRAM_BOT_TOKEN і TELEGRAM_CHAT_ID задаються разом',
   path: ['TELEGRAM_CHAT_ID']
+}).refine((env) => !env.ADMIN_PASSWORD || Boolean(env.ADMIN_TOKEN_SECRET), {
+  // Секрет без пароля — нормально (Render генерує секрет одразу, пароль додається пізніше): адмінка просто вимкнена
+  message: 'Для ADMIN_PASSWORD потрібен ще й ADMIN_TOKEN_SECRET',
+  path: ['ADMIN_TOKEN_SECRET']
 });
 
 export type Config = z.infer<typeof EnvSchema>;

@@ -10,6 +10,9 @@ import type { PrismaClient } from '@prisma/client';
 import { apiRouter } from './routes.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
 import { silentNotifier, type Notifier } from './notify/notifier.js';
+import { adminRouter } from './admin-routes.js';
+import { createAdminAuth } from './auth/admin-auth.js';
+import { HttpError } from './http-error.js';
 
 export interface AppOptions {
   prisma: PrismaClient;
@@ -20,9 +23,13 @@ export interface AppOptions {
   writeLimit?: number;
   logging?: boolean;
   notifier?: Notifier;
+  /** Адмінка: пароль і секрет підпису токенів. Без них /api/admin вимкнено. */
+  admin?: { password: string; secret: string };
+  /** Скільки невдалих спроб входу в адмінку дозволено з однієї IP за 15 хвилин */
+  loginLimit?: number;
 }
 
-export function createApp({ prisma, corsOrigins, trustProxy = 0, now = () => new Date(), writeLimit = 10, logging = true, notifier = silentNotifier }: AppOptions) {
+export function createApp({ prisma, corsOrigins, trustProxy = 0, now = () => new Date(), writeLimit = 10, logging = true, notifier = silentNotifier, admin, loginLimit = 5 }: AppOptions) {
   const app = express();
 
   app.set('trust proxy', trustProxy);
@@ -30,7 +37,7 @@ export function createApp({ prisma, corsOrigins, trustProxy = 0, now = () => new
 
   if (logging) app.use(pinoHttp({ redact: ['req.headers.cookie', 'req.headers.authorization'] }));
   app.use(helmet());
-  app.use(cors({ origin: corsOrigins, methods: ['GET', 'POST'] }));
+  app.use(cors({ origin: corsOrigins, methods: ['GET', 'POST', 'PATCH', 'DELETE'], allowedHeaders: ['Content-Type', 'Authorization'] }));
   app.use(express.json({ limit: '20kb' }));
 
   const writeLimiter = rateLimit({
@@ -40,6 +47,20 @@ export function createApp({ prisma, corsOrigins, trustProxy = 0, now = () => new
     legacyHeaders: false,
     message: { error: { code: 'TOO_MANY_REQUESTS', message: 'Забагато спроб. Спробуй за кілька хвилин.' } }
   });
+
+  if (admin) {
+    const loginLimiter = rateLimit({
+      windowMs: 15 * 60 * 1000,
+      limit: loginLimit,
+      skipSuccessfulRequests: true, // рахуємо лише невдалі спроби — проти підбору пароля
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      message: { error: { code: 'TOO_MANY_REQUESTS', message: 'Забагато невдалих спроб входу. Спробуй через 15 хвилин.' } }
+    });
+    app.use('/api/admin', adminRouter({ prisma, auth: createAdminAuth({ ...admin, now }), loginLimiter }));
+  } else {
+    app.use('/api/admin', (_req, _res, next) => next(new HttpError(503, 'ADMIN_DISABLED', 'Адмінку не налаштовано на сервері.')));
+  }
 
   app.use('/api', apiRouter({ prisma, now, writeLimiter, notifier }));
   app.use(notFoundHandler);
