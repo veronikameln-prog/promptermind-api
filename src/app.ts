@@ -29,9 +29,11 @@ export interface AppOptions {
   admin?: { password: string; secret: string };
   /** Скільки невдалих спроб входу в адмінку дозволено з однієї IP за 15 хвилин */
   loginLimit?: number;
+  /** Демо-вхід в адмінку без пароля (лише перегляд, дані знеособлено). За замовчуванням увімкнено, якщо адмінка налаштована. */
+  adminDemo?: boolean;
 }
 
-export function createApp({ prisma, corsOrigins, trustProxy = 0, now = () => new Date(), writeLimit = 10, logging = true, notifier = silentNotifier, admin, loginLimit = 5 }: AppOptions) {
+export function createApp({ prisma, corsOrigins, trustProxy = 0, now = () => new Date(), writeLimit = 10, logging = true, notifier = silentNotifier, admin, loginLimit = 5, adminDemo = true }: AppOptions) {
   const app = express();
 
   app.set('trust proxy', trustProxy);
@@ -72,7 +74,17 @@ export function createApp({ prisma, corsOrigins, trustProxy = 0, now = () => new
       legacyHeaders: false,
       message: { error: { code: 'TOO_MANY_REQUESTS', message: 'Забагато невдалих спроб входу. Спробуй через 15 хвилин.' } }
     });
-    app.use('/api/admin', adminRouter({ prisma, auth: createAdminAuth({ ...admin, now }), loginLimiter }));
+    // Демо-вхід завжди успішний, тож рахуємо всі запити: не більше 30 демо-токенів з однієї IP за 15 хвилин
+    const demoLimiter = adminDemo
+      ? rateLimit({
+          windowMs: 15 * 60 * 1000,
+          limit: 30,
+          standardHeaders: 'draft-8',
+          legacyHeaders: false,
+          message: { error: { code: 'TOO_MANY_REQUESTS', message: 'Забагато спроб. Спробуй за кілька хвилин.' } }
+        })
+      : undefined;
+    app.use('/api/admin', adminRouter({ prisma, auth: createAdminAuth({ ...admin, now }), loginLimiter, demoLimiter }));
   } else {
     app.use('/api/admin', (_req, _res, next) => next(new HttpError(503, 'ADMIN_DISABLED', 'Адмінку не налаштовано на сервері.')));
   }

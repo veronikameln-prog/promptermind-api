@@ -19,13 +19,15 @@ const app = createApp({
   trustProxy: config.TRUST_PROXY,
   logging: config.NODE_ENV !== 'test',
   notifier,
-  admin: config.ADMIN_PASSWORD && config.ADMIN_TOKEN_SECRET ? { password: config.ADMIN_PASSWORD, secret: config.ADMIN_TOKEN_SECRET } : undefined
+  admin: config.ADMIN_PASSWORD && config.ADMIN_TOKEN_SECRET ? { password: config.ADMIN_PASSWORD, secret: config.ADMIN_TOKEN_SECRET } : undefined,
+  adminDemo: config.ADMIN_DEMO
 });
 
 const server = app.listen(config.PORT, () => {
   console.log(`PrompterMind API: http://localhost:${config.PORT}/api/health`);
   console.log(notifier === silentNotifier ? 'Telegram: не налаштовано (сповіщення вимкнені)' : 'Telegram: сповіщення увімкнені');
   console.log(config.ADMIN_PASSWORD ? 'Адмінка: увімкнена' : 'Адмінка: не налаштована (/api/admin вимкнено)');
+  if (config.ADMIN_PASSWORD) console.log(config.ADMIN_DEMO ? 'Демо-вхід в адмінку: увімкнений (лише перегляд)' : 'Демо-вхід в адмінку: вимкнений');
 });
 
 async function shutdown(signal: string) {

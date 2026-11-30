@@ -34,7 +34,12 @@ const EnvSchema = z.object({
     .string()
     .min(32, 'Секрет токенів — щонайменше 32 символи')
     .optional()
-    .or(z.literal('').transform(() => undefined))
+    .or(z.literal('').transform(() => undefined)),
+  /** Демо-вхід в адмінку для відвідувачів портфоліо (лише перегляд, дані знеособлено). Вимкнути: ADMIN_DEMO=false */
+  ADMIN_DEMO: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true')
 }).refine((env) => Boolean(env.TELEGRAM_BOT_TOKEN) === Boolean(env.TELEGRAM_CHAT_ID), {
   message: 'TELEGRAM_BOT_TOKEN і TELEGRAM_CHAT_ID задаються разом',
   path: ['TELEGRAM_CHAT_ID']

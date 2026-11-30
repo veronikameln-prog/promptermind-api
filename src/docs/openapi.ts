@@ -62,7 +62,7 @@ export const openapi = {
     { name: 'Ціни', description: 'Калькулятор плану навчання' },
     { name: 'Заявки', description: 'Форми «Контакти» і «Запис на пробний урок»' },
     { name: 'Інтенсив', description: 'Офлайн-подія з обмеженою кількістю місць' },
-    { name: 'Адмінка', description: 'Потрібен токен: спершу `POST /api/admin/login`, потім кнопка **Authorize** вгорі' }
+    { name: 'Адмінка', description: 'Потрібен токен: спершу `POST /api/admin/login` (або `POST /api/admin/demo-login` — лише перегляд, дані знеособлено), потім кнопка **Authorize** вгорі' }
   ],
   paths: {
     '/api/health': {
@@ -151,6 +151,19 @@ export const openapi = {
         }
       }
     },
+    '/api/admin/demo-login': {
+      post: {
+        tags: ['Адмінка'],
+        summary: 'Демо-вхід без пароля (лише перегляд)',
+        description: 'Для відвідувачів портфоліо. Токен на 1 годину з роллю `demo`: списки заявок і реєстрацій доступні, але імена, email, телефони, Telegram і тексти повідомлень знеособлено, а зміна статусу й видалення повертають 403 `DEMO_READ_ONLY`. Ліміт: 30 токенів за 15 хвилин з однієї IP. Вимикається змінною `ADMIN_DEMO=false`.',
+        responses: {
+          200: { description: 'Демо-токен', ...json(ref('Token')) },
+          403: errorResponse('Демо-вхід вимкнено (ADMIN_DEMO=false)', { disabled: error('DEMO_DISABLED', 'Демо-вхід вимкнено на сервері.') }),
+          429: tooMany,
+          503: errorResponse('Адмінку не налаштовано', { disabled: error('ADMIN_DISABLED', 'Адмінку не налаштовано на сервері.') })
+        }
+      }
+    },
     '/api/admin/leads': {
       get: {
         tags: ['Адмінка'],
@@ -180,6 +193,7 @@ export const openapi = {
           200: { description: 'Оновлена заявка', ...json(ref('Lead')) },
           400: validationError,
           401: unauthorized,
+          403: errorResponse('Демо-режим: зміни вимкнено', { demo: error('DEMO_READ_ONLY', 'У демо-режимі можна лише переглядати — зміни вимкнено.') }),
           404: errorResponse('Заявку не знайдено', { notFound: error('NOT_FOUND', 'Заявку не знайдено.') })
         }
       }
@@ -206,6 +220,7 @@ export const openapi = {
         responses: {
           204: { description: 'Видалено' },
           401: unauthorized,
+          403: errorResponse('Демо-режим: зміни вимкнено', { demo: error('DEMO_READ_ONLY', 'У демо-режимі можна лише переглядати — зміни вимкнено.') }),
           404: errorResponse('Реєстрацію не знайдено', { notFound: error('NOT_FOUND', 'Реєстрацію не знайдено.') })
         }
       }
@@ -340,7 +355,7 @@ export const openapi = {
       },
       Registered: { type: 'object', properties: { status: { const: 'registered' }, seatsLeft: { type: 'integer' } } },
       LoginInput: { type: 'object', required: ['password'], properties: { password: { type: 'string', format: 'password' } } },
-      Token: { type: 'object', properties: { token: { type: 'string' }, expiresAt: { type: 'string', format: 'date-time' } } },
+      Token: { type: 'object', properties: { token: { type: 'string' }, expiresAt: { type: 'string', format: 'date-time' }, role: { type: 'string', enum: ['admin', 'demo'] } } },
       Lead: {
         type: 'object',
         properties: {
