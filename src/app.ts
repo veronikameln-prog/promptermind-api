@@ -13,6 +13,8 @@ import { silentNotifier, type Notifier } from './notify/notifier.js';
 import { adminRouter } from './admin-routes.js';
 import { createAdminAuth } from './auth/admin-auth.js';
 import { HttpError } from './http-error.js';
+import swaggerUi from 'swagger-ui-express';
+import { openapi } from './docs/openapi.js';
 
 export interface AppOptions {
   prisma: PrismaClient;
@@ -39,6 +41,19 @@ export function createApp({ prisma, corsOrigins, trustProxy = 0, now = () => new
   app.use(helmet());
   app.use(cors({ origin: corsOrigins, methods: ['GET', 'POST', 'PATCH', 'DELETE'], allowedHeaders: ['Content-Type', 'Authorization'] }));
   app.use(express.json({ limit: '20kb' }));
+
+  // Документація: опис API у JSON і інтерактивна сторінка Swagger UI. Корінь сервера веде на неї.
+  app.get('/api/openapi.json', (_req, res) => {
+    res.json(openapi);
+  });
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapi, {
+    customSiteTitle: 'PrompterMind API — документація',
+    customCss: '.swagger-ui .topbar { display: none }',
+    swaggerOptions: { persistAuthorization: false, tryItOutEnabled: false, displayRequestDuration: true, docExpansion: 'list' }
+  }));
+  app.get('/', (_req, res) => {
+    res.redirect('/api/docs/');
+  });
 
   const writeLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,

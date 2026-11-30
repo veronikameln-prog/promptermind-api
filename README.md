@@ -2,9 +2,11 @@
 
 REST API для лендингу [PrompterMind](https://veronikameln-prog.github.io/promptermind-new/) ([код фронтенду](https://github.com/veronikameln-prog/promptermind-new)): заявки з форм сайту, розрахунок вартості навчання з промокодами, реєстрація на інтенсив з обмеженою кількістю місць і миттєві сповіщення про нові заявки в Telegram.
 
-> *EN: REST API for the PrompterMind landing page. Node.js + TypeScript + Express 5, PostgreSQL via Prisma, Zod validation with Ukrainian error messages, server-side pricing and promo codes, race-safe event registration, Telegram notifications, integration tests against a real database.*
+> *EN: REST API for the PrompterMind landing page. Node.js + TypeScript + Express 5, PostgreSQL via Prisma, Zod validation with Ukrainian error messages, server-side pricing and promo codes, race-safe event registration, Telegram notifications, token-protected admin, OpenAPI docs, integration tests against a real database.*
 
-**Стек:** Node.js · TypeScript · Express 5 · PostgreSQL · Prisma · Zod · node:test + Supertest · Docker Compose · Helmet · express-rate-limit · Pino
+**📖 Інтерактивна документація (Swagger UI):** [promptermind-api.onrender.com/api/docs](https://promptermind-api.onrender.com/api/docs) — усі запити з прикладами, кнопка «Try it out» надсилає справжній запит. Опис у форматі OpenAPI 3.1: [`/api/openapi.json`](https://promptermind-api.onrender.com/api/openapi.json).
+
+**Стек:** Node.js · TypeScript · Express 5 · PostgreSQL · Prisma · Zod · OpenAPI / Swagger UI · node:test + Supertest · Docker Compose · Helmet · express-rate-limit · Pino
 
 ## Що вміє
 
@@ -88,6 +90,7 @@ src/
   middleware/  єдиний формат помилок
   routes.ts    маршрути /api/*
   admin-routes.ts  маршрути /api/admin/*
+  docs/        опис API (OpenAPI 3.1) для сторінки /api/docs
   app.ts       збирання Express-застосунку
   server.ts    запуск і коректна зупинка
   db/seed.ts   початкові дані (промокоди, інтенсив)
@@ -118,7 +121,7 @@ npm run dev          # http://localhost:3000/api/health
 
 ## Тести
 ```bash
-npm test             # 54 тести: ціни, валідація, заявки, реєстрація, ліміти, CORS, сповіщення, адмінка
+npm test             # 59 тестів: ціни, валідація, заявки, реєстрація, ліміти, CORS, сповіщення, адмінка, документація
 ```
 Інтеграційні тести працюють зі справжньою PostgreSQL (окрема база `promptermind_test`), а не з моками.
 
@@ -135,7 +138,7 @@ npm test             # 54 тести: ціни, валідація, заявки
 - [x] Адмінка: список заявок і зміна статусу (з авторизацією)
 - [x] Підключення форм сайту до API
 - [x] Деплой (Render + Neon) і CI з тестами
-- [ ] Документація OpenAPI (Swagger UI)
+- [x] Документація OpenAPI (Swagger UI) — тести стежать, щоб опис не розходився з кодом
 
 ## Автор
 **Вероніка Мельничук** · [GitHub](https://github.com/veronikameln-prog)
