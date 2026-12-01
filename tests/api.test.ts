@@ -121,6 +121,24 @@ describe('POST /api/leads', () => {
     assert.equal(res.body.error.code, 'VALIDATION_ERROR');
   });
 
+  it('на тіло, що не є JSON-об’єктом, відповідає українською', async () => {
+    const app = makeApp();
+    for (const send of [(r: request.Test) => r.send([]), (r: request.Test) => r.send('name=Ірина'), (r: request.Test) => r]) {
+      const res = await send(request(app).post('/api/leads'));
+      assert.equal(res.status, 400);
+      assert.deepEqual(res.body.error.fields, { _: 'Тіло запиту має бути JSON-об’єктом.' });
+    }
+  });
+
+  it('навіть повідомлення без власного тексту в схемі — не англійською', async () => {
+    // extras рядком замість масиву: для цього випадку власного тексту немає → запасне повідомлення Zod (українська локаль)
+    const res = await request(makeApp()).post('/api/quote').send({ modules: ['start'], lessonsPerWeek: 3, students: 1, extras: 'mentor' });
+    assert.equal(res.status, 400);
+    for (const message of Object.values(res.body.error.fields) as string[]) {
+      assert.doesNotMatch(message, /\b(Invalid|Too|expected|received)\b/);
+    }
+  });
+
   it('тихо ігнорує ботів, що заповнили поле-пастку', async () => {
     const res = await request(makeApp()).post('/api/leads').send({ ...question, website: 'http://spam.example' });
     assert.equal(res.status, 201);
