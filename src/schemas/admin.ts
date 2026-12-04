@@ -11,8 +11,8 @@ export type LeadStatusKey = (typeof LEAD_STATUSES)[number];
 export const LeadsQuery = z.object({
   status: z.enum(LEAD_STATUSES, { error: 'Невідомий статус.' }).optional(),
   type: z.enum(['question', 'trial'], { error: 'Невідомий тип заявки.' }).optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20)
+  page: z.coerce.number({ error: 'Номер сторінки має бути числом.' }).int('Номер сторінки має бути цілим числом.').min(1, 'Номер сторінки — від 1.').default(1),
+  pageSize: z.coerce.number({ error: 'Розмір сторінки має бути числом.' }).int('Розмір сторінки має бути цілим числом.').min(1, 'Розмір сторінки — від 1 до 100.').max(100, 'Розмір сторінки — від 1 до 100.').default(20)
 });
 
 export const LeadStatusUpdate = z.object({

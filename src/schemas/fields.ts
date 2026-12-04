@@ -33,4 +33,4 @@ export const ageField = z.coerce
 export const whoField = z.enum(['student', 'parent'], { error: 'Обери, хто заповнює: учень чи батьки.' });
 
 /** Поле-пастка для ботів: людина його не бачить і лишає порожнім */
-export const honeypotField = z.string().max(200).optional();
+export const honeypotField = z.string({ error: 'Поле має бути текстом.' }).max(200, 'Задовге значення.').optional();

@@ -150,6 +150,10 @@ describe('заявки', () => {
 
     const bad = await request(app).get('/api/admin/leads?status=archived').set('Authorization', auth);
     assert.equal(bad.status, 400);
+
+    const badPage = await request(app).get('/api/admin/leads?page=-1&pageSize=500').set('Authorization', auth);
+    assert.equal(badPage.status, 400);
+    assert.deepEqual(badPage.body.error.fields, { page: 'Номер сторінки — від 1.', pageSize: 'Розмір сторінки — від 1 до 100.' });
   });
 
   it('зміна статусу заявки', async () => {

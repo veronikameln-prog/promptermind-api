@@ -3,14 +3,22 @@
    Фронтенд показує fields біля відповідних полів форми, а message — загальним текстом. */
 
 import type { ErrorRequestHandler, RequestHandler } from 'express';
-import { ZodError } from 'zod';
+import { z, ZodError } from 'zod';
 import { HttpError } from '../http-error.js';
+
+// Запасні повідомлення Zod українською: якщо в схемі не задано власний текст,
+// користувач однаково не побачить англійського «Too small: expected number…»
+z.config(z.locales.uk());
+
+const ROOT_MESSAGE = 'Тіло запиту має бути JSON-об’єктом.';
 
 export function zodToFields(error: ZodError): Record<string, string> {
   const fields: Record<string, string> = {};
   for (const issue of error.issues) {
     const key = issue.path.join('.') || '_';
-    fields[key] ??= issue.message; // перша помилка поля — найважливіша
+    // Помилка всього тіла (масив, рядок, порожній запит без Content-Type) — людський текст замість технічного
+    const message = key === '_' && issue.code === 'invalid_type' ? ROOT_MESSAGE : issue.message;
+    fields[key] ??= message; // перша помилка поля — найважливіша
   }
   return fields;
 }
