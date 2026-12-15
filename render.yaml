@@ -24,7 +24,8 @@ services:
       - key: TRUST_PROXY
         value: "1"
       - key: CORS_ORIGINS
-        value: https://veronikameln-prog.github.io,http://localhost:5180
+        # Лише сайт: локальна розробка бере CORS_ORIGINS з .env, тож localhost на сервері не потрібен
+        value: https://veronikameln-prog.github.io
       # Рядок підключення Neon (з ?sslmode=require)
       - key: DATABASE_URL
         sync: false
