@@ -80,6 +80,16 @@ describe('POST /api/quote', () => {
     assert.equal(res.status, 400);
     assert.equal(res.body.error.code, 'INVALID_JSON');
   });
+
+  it('обмежує кількість розрахунків з однієї адреси', async () => {
+    const app = makeApp({ quoteLimit: 2 });
+    const plan = { modules: ['start'], lessonsPerWeek: 3, students: 1 };
+    await request(app).post('/api/quote').send(plan).expect(200);
+    await request(app).post('/api/quote').send(plan).expect(200);
+    const res = await request(app).post('/api/quote').send(plan);
+    assert.equal(res.status, 429);
+    assert.equal(res.body.error.code, 'TOO_MANY_REQUESTS');
+  });
 });
 
 describe('POST /api/leads', () => {

@@ -23,6 +23,8 @@ export interface AppOptions {
   now?: () => Date;
   /** Скільки заявок/реєстрацій дозволено з однієї IP за 15 хвилин */
   writeLimit?: number;
+  /** Скільки розрахунків /api/quote дозволено з однієї IP за хвилину */
+  quoteLimit?: number;
   logging?: boolean;
   notifier?: Notifier;
   /** Адмінка: пароль і секрет підпису токенів. Без них /api/admin вимкнено. */
@@ -33,7 +35,7 @@ export interface AppOptions {
   adminDemo?: boolean;
 }
 
-export function createApp({ prisma, corsOrigins, trustProxy = 0, now = () => new Date(), writeLimit = 10, logging = true, notifier = silentNotifier, admin, loginLimit = 5, adminDemo = true }: AppOptions) {
+export function createApp({ prisma, corsOrigins, trustProxy = 0, now = () => new Date(), writeLimit = 10, quoteLimit = 60, logging = true, notifier = silentNotifier, admin, loginLimit = 5, adminDemo = true }: AppOptions) {
   const app = express();
 
   app.set('trust proxy', trustProxy);
@@ -64,6 +66,16 @@ export function createApp({ prisma, corsOrigins, trustProxy = 0, now = () => new
     legacyHeaders: false,
     message: { error: { code: 'TOO_MANY_REQUESTS', message: 'Забагато спроб. Спробуй за кілька хвилин.' } }
   });
+
+  // Розрахунок щоразу читає промокод із бази: без ліміту масові запити витрачають квоту Neon.
+  // Сайт рахує ціну в браузері й сюди не звертається, тож ліміт зачіпає лише прямі виклики API.
+  app.use('/api/quote', rateLimit({
+    windowMs: 60 * 1000,
+    limit: quoteLimit,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: { code: 'TOO_MANY_REQUESTS', message: 'Забагато запитів. Спробуй за хвилину.' } }
+  }));
 
   if (admin) {
     const loginLimiter = rateLimit({
