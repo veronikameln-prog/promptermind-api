@@ -11,7 +11,9 @@ services:
     buildCommand: npm ci --include=dev && npx prisma generate && npm run build
     # При кожному старті: застосувати нові міграції, додати відсутні початкові дані, запустити сервер
     startCommand: npm run start:prod
-    healthCheckPath: /api/health
+    # Перевірка стану без звернення до бази: /api/health робить SELECT 1 і не дає Neon заснути,
+    # поки UptimeRobot тримає сервер увімкненим. Стан бази перевіряй вручну через /api/health.
+    healthCheckPath: /api/openapi.json
     autoDeploy: true
     envVars:
       - key: NODE_VERSION
