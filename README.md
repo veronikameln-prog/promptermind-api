@@ -8,6 +8,8 @@ REST API для лендингу [PrompterMind](https://veronikameln-prog.github
 
 **Стек:** Node.js · TypeScript · Express 5 · PostgreSQL · Prisma · Zod · OpenAPI / Swagger UI · node:test + Supertest · Docker Compose · Helmet · express-rate-limit · Pino
 
+**Як я працювала з AI.** Частину коду написано разом із Claude Code: такі коміти мають підпис `Co-Authored-By: Claude`. Ідея, вимоги, рішення про поведінку API та приймання результату — мої.
+
 ## Що вміє
 
 | Метод | Шлях | Що робить |
